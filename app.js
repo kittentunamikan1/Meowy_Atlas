@@ -9,9 +9,11 @@ function button(cls,text,action,label){const b=node('button',cls,text);b.type='b
 let data=base.slice(), list=[], area=null, page=1,col=0,dir=1,editing=null, timer;
 function message(text){clearTimeout(timer);$('toast').textContent=text;timer=setTimeout(()=>$('toast').textContent='',2350)}
 const photoPattern=/^data:image\/(?:png|webp|jpeg);base64,[A-Za-z0-9+/]+=*$/;
-const valid=a=>Array.isArray(a)&&a.every(r=>Array.isArray(r)&&r.length>=6&&r.length<=9&&r.every(v=>typeof v==='string')&&(!r[8]||photoPattern.test(r[8])));
+const valid=a=>Array.isArray(a)&&a.every(r=>Array.isArray(r)&&r.length>=6&&r.length<=10&&r.every(v=>typeof v==='string')&&(!r[8]||photoPattern.test(r[8])));
 const pinned=r=>r[7]==='pin';
 const badge=r=>r.length>=7?r[6]:r[0];
+const countryMatch=(code,row)=>{const c=(code||'').trim().toUpperCase();return c&&row&&(row[0].toUpperCase()===c||row[1].toUpperCase()===c)};
+const flagSource=r=>{const ref=r[9]&&data.find(x=>countryMatch(r[9],x));return {mark:ref?badge(ref):badge(r),pic:ref?.[8]||r[8]||''}};
 let site={...defaults},published,active=null,book=[],selected=0,db=null,stamp=0,dirty=false,saveSeq=0;
 const uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const idbName='atlas3:'+location.pathname.replace(/index\.html$/i,'');
@@ -63,21 +65,21 @@ async function boot(){
 }
 const q=$('q');let tabButtons=[],tabNames=[];
 function syncTabs(){
- const next=[null,...new Set([...regions,...data.map(r=>r[5])])];
+ const next=[null,...new Set([...regions,...data.flatMap(r=>(r[5]||'').split(/[、,，\/\s]+/).filter(Boolean))])];
  if(!next.includes(area))area=null;
  if(next.length===tabNames.length&&next.every((x,i)=>x===tabNames[i]))return;
- tabNames=next;$('areas').replaceChildren();$('tabs').replaceChildren();
+ tabNames=next;$('areas').replaceChildren();$('flagCountries').replaceChildren(...data.flatMap(r=>[r[0],r[1]]).filter(Boolean).map(x=>new Option(x,x)));$('tabs').replaceChildren();
  tabButtons=tabNames.map((name,i)=>{if(name)$('areas').append(new Option(name,name));const b=button('',i?(name===''?'未分区':name==='全部'?'区域：全部':name):'全部',()=>{area=name;first();b.scrollIntoView?.({block:'nearest',inline:'nearest'})});$('tabs').append(b);if(!i)b.append(node('small','',data.length));return b});
 }
 const headers=names.map((name,i)=>{const th=node('th'),b=button('',name,()=>{dir=col===i?-dir:1;col=i;first()});th.scope='col';th.append(b);$('headers').append(th);return th});$('headers').append(node('th','','操作'));
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,'');
-function filter(){const term=norm(q.value),rank=r=>!term?0:r.slice(0,5).some(v=>norm(v)===term)?0:r.slice(0,5).some(v=>norm(v).includes(term))?1:2;const cmp=new Intl.Collator(col===3?'zh-CN':'en',{sensitivity:'base'});list=data.filter(r=>(area===null||area===r[5])&&rank(r)<2).sort((a,b)=>Number(pinned(b))-Number(pinned(a))||rank(a)-rank(b)||dir*cmp.compare(a[col],b[col]))}
+function filter(){const term=norm(q.value),rank=r=>!term?0:r.slice(0,5).some(v=>norm(v)===term)?0:r.slice(0,5).some(v=>norm(v).includes(term))?1:2;const cmp=new Intl.Collator(col===3?'zh-CN':'en',{sensitivity:'base'});list=data.filter(r=>(area===null||(r[5]||'').split(/[、,，\/\s]+/).includes(area))&&rank(r)<2).sort((a,b)=>Number(pinned(b))-Number(pinned(a))||rank(a)-rank(b)||dir*cmp.compare(a[col],b[col]))}
 function first(){page=1;render()}
 function reset(){area=null;q.value='';$('tabs').scrollLeft=0;page=1}
 function render(target){syncTabs();filter();const size=+$('limit').value,last=Math.max(1,Math.ceil(list.length/size));if(target){if(!list.includes(target)){reset();filter()}page=1+Math.floor(list.indexOf(target)/size)}page=Math.max(1,Math.min(last,page));const start=(page-1)*size, shown=list.slice(start,start+size);
  $('total').textContent=data.length;tabButtons[0].lastChild.textContent=data.length;tabButtons.forEach((b,i)=>b.setAttribute('aria-pressed',area===tabNames[i]));
  headers.forEach((h,i)=>{if(i===col)h.setAttribute('aria-sort',dir===1?'ascending':'descending');else h.removeAttribute('aria-sort');h.firstChild.textContent=names[i];h.firstChild.insertAdjacentHTML('beforeend',icon(i!==col?'sort':dir===1?'up':'down'))});
- $('body').replaceChildren();for(const r of shown){const tr=node('tr');for(let i=0;i<3;i++){const td=node('td'),b=button(i===2?'val num':'val',r[i],()=>copyCode(r[i]),'复制'+names[i]+' '+r[i]);b.dataset.label=names[i];b.replaceChildren(node('span','',r[i]||'—'));b.disabled=!r[i];if(!i){const row=node('div','code'),img=flagNode(badge(r),r[8]);row.append(img,b);td.append(row)}else td.append(b);tr.append(td)}
+ $('body').replaceChildren();for(const r of shown){const tr=node('tr');for(let i=0;i<3;i++){const td=node('td'),b=button(i===2?'val num':'val',r[i],()=>copyCode(r[i]),'复制'+names[i]+' '+r[i]);b.dataset.label=names[i];b.replaceChildren(node('span','',r[i]||'—'));b.disabled=!r[i];if(!i){const row=node('div','code'),f=flagSource(r),img=flagNode(f.mark,f.pic);row.append(img,b);td.append(row)}else td.append(b);tr.append(td)}
  const td=node('td'),ops=node('div','ops'),cn=node('td','cn',r[3]||'—');
  const act=(cls,kind,fn,title)=>{const b=button('iconbtn '+cls,'',fn,title+' '+(r[3]||r[4]||r[0]||'未命名'));b.innerHTML=icon(kind);ops.append(b);return b};
  const pin=act('pin'+(pinned(r)?' pinOn':''),'pin',()=>togglePin(r),pinned(r)?'取消置顶':'置顶');pin.setAttribute('aria-pressed',String(pinned(r)));
@@ -93,6 +95,7 @@ function render(target){syncTabs();filter();const size=+$('limit').value,last=Ma
 q.oninput=first;$('limit').onchange=first;$('clear').onclick=()=>{if(!data.length)return openEditor(null);reset();render()};if(innerWidth>740)q.placeholder='搜索中文名称、英文名称或代码…';
 async function copyCode(s){try{await navigator.clipboard.writeText(s)}catch{const t=node('textarea');t.value=s;t.style='position:fixed;left:0;top:0;opacity:0';document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove();if(!ok)return window.prompt('请手动复制代码',s)}message('已复制 '+s)}
 const fields=[...document.querySelectorAll('#form input:not([type=file])')];
+const flagCountry=$('flagCountry');
 let draftPic='',imageJob=0;
 function flagNode(mark,pic){
  const source=pic||(Object.prototype.hasOwnProperty.call(flags,mark)?'data:image/webp;base64,'+flags[mark]:'');
@@ -100,11 +103,12 @@ function flagNode(mark,pic){
  const el=node('span',mark?'flag customBadge':'flag none',mark);el.title=mark;return el
 }
 function preview(){
- $('preview').replaceChildren(flagNode($('emblem').value,draftPic));$('removePic').hidden=!draftPic;
+ const ref=data.find(x=>countryMatch(flagCountry.value,x));$('preview').replaceChildren(flagNode(ref?badge(ref):$('emblem').value,ref?.[8]||draftPic));$('removePic').hidden=!draftPic;
  $('pickLabel').textContent=draftPic?'更换旗帜':'上传旗帜';$('hint').textContent=draftPic?'图片已选好，点击保存生效':'PNG、JPG、WebP、GIF · 本地处理';
 }
-function openEditor(r){if(!active)return;imageJob++;editing=r;draftPic=r?.[8]||'';$('editTitle').textContent=r?'编辑条目':'新增条目';$('del').hidden=!r;$('error').textContent='';$('saveRow').disabled=false;fields.forEach((f,i)=>f.value=r?(i===6?badge(r):r[i]):i===5?(area??''):'');preview();$('editor').showModal();$('editor').scrollTop=0}
+function openEditor(r){if(!active)return;imageJob++;editing=r;draftPic=r?.[8]||'';$('editTitle').textContent=r?'编辑条目':'新增条目';$('del').hidden=!r;$('error').textContent='';$('saveRow').disabled=false;fields.forEach((f,i)=>f.value=r?(i===6?badge(r):i===7?(r[9]||''):r[i]):i===5?(area??''):'');preview();$('editor').showModal();$('editor').scrollTop=0}
 $('emblem').oninput=()=>{if(!$('saveRow').disabled)preview()};
+flagCountry.oninput=()=>{if(!$('saveRow').disabled)preview()};
 $('removePic').onclick=()=>{imageJob++;draftPic='';$('error').textContent='';$('saveRow').disabled=false;preview()};
 $('pick').onclick=()=>$('imageFile').click();
 async function resizeFlag(file){
@@ -125,13 +129,13 @@ $('imageFile').onchange=async e=>{
  finally{if(id===imageJob){$('saveRow').disabled=false;preview()}}
 };
 $('add').onclick=()=>openEditor(null);$('help').onclick=()=>$('info').showModal();document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-$('form').onsubmit=e=>{e.preventDefault();if($('saveRow').disabled)return;const r=fields.map(f=>f.value);r.push(editing&&pinned(editing)?'pin':'',draftPic);forgetUndo();
+$('form').onsubmit=e=>{e.preventDefault();if($('saveRow').disabled)return;const values=fields.map(f=>f.value.trim());const r=values.slice(0,6);r.push(values[6],editing&&pinned(editing)?'pin':'',draftPic,values[7]);forgetUndo();
  if(editing)data[data.indexOf(editing)]=r;else data.push(r);$('editor').close();persist(editing?'条目已更新':'已新增条目');render(r)};
 function ask(title,question,fn){$('confirmTitle').textContent=title;$('question').textContent=question;$('yes').onclick=()=>{$('confirm').close();fn()};$('confirm').showModal()}
 let previous=null;
 function forgetUndo(){previous=null;$('undoBar').hidden=true}
 function togglePin(r){
- const on=!pinned(r);forgetUndo();data=data.map(x=>x===r||pinned(x)?[...x.slice(0,6),badge(x),x===r&&on?'pin':'',x[8]||'']:x);
+ const on=!pinned(r);forgetUndo();data=data.map(x=>x===r||pinned(x)?[...x.slice(0,6),badge(x),x===r&&on?'pin':'',x[8]||'',x[9]||'']:x);
  persist(on?'已置顶 '+(r[3]||r[0]||'该条目'):'已取消置顶');first();$('panel').scrollIntoView?.({block:'start'})
 }
 function erase(r){
