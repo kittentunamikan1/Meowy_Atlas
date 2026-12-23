@@ -41,7 +41,7 @@ function persist(text){if(!active)return;active.rows=data;saveBook(text)}
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 function applyWorld(w,editingMode){
  active=editingMode?w:null;data=w.rows.slice();forgetUndo();reset();col=0;dir=1;menu(false);
- const ui=w.settings;names=ui.columns.slice();$('limit').value=String(ui.pageSize);$('heading').textContent=ui.title;$('worldName').textContent=w.name;$('subtitle').textContent=ui.subtitle;document.title=ui.title+' · '+site.brand;document.documentElement.style.setProperty('--blue',ui.theme);
+ const ui=w.settings;names=ui.columns.slice();$('limit').value=String(ui.pageSize);$('heading').textContent=ui.title;$('worldName').textContent=w.name;$('subtitle').textContent=ui.subtitle;document.title=ui.title+' · '+site.brand;const root=document.documentElement.style;if(['#245fe9','#225ee8'].includes(ui.theme.toLowerCase()))root.removeProperty('--blue');else root.setProperty('--blue',ui.theme);
  fields.slice(0,5).forEach((f,i)=>f.parentElement.firstChild.textContent=names[i]);
  document.body.classList.toggle('public',!active);$('view').setAttribute('aria-pressed',String(!active));$('studio').setAttribute('aria-pressed',String(!!active));
  $('worlds').replaceChildren(...book.map((item,i)=>new Option((i+1)+' · '+item.name,String(i))));$('worlds').value=String(selected);
