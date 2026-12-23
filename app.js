@@ -85,7 +85,8 @@ function render(target){syncTabs();filter();const size=+$('limit').value,last=Ma
  const pin=act('pin'+(pinned(r)?' pinOn':''),'pin',()=>togglePin(r),pinned(r)?'取消置顶':'置顶');pin.setAttribute('aria-pressed',String(pinned(r)));
  act('edit','edit',()=>openEditor(r),'编辑');act('delete','trash',()=>removeOne(r),'删除');
  if(pinned(r)){tr.classList.add('pinned');cn.append(node('span','pinLabel','置顶'))}
- td.append(ops);tr.append(cn,node('td','en',r[4]||'—'),td);$('body').append(tr)}
+ const en=node('td','en',r[4]||'—'),tags=node('span','tags');rowAreas(r).filter(Boolean).forEach(a=>tags.append(node('i','',a)));en.append(tags);
+ td.append(ops);tr.append(cn,en,td);$('body').append(tr)}
  $('wipe').disabled=!data.length;$('empty').querySelector('p').textContent=data.length?'没有匹配的国家或地区':'表格已清空，开始创建你的世界吧';$('clear').textContent=data.length?'清除筛选':'新增第一个国家';
  if(!active&&!data.length){$('empty').querySelector('p').textContent='暂时没有公开记录'}$('clear').hidden=!active&&!data.length;$('empty').hidden=!!list.length;$('count').textContent=list.length?`显示 ${start+1}–${start+shown.length} 条，共 ${list.length} 条`:'共 0 条';$('csv').disabled=!list.length;$('matched').textContent=`导出 CSV（${list.length} 条）`;
  const dest=$('pages');dest.replaceChildren();if(last===1)return;
